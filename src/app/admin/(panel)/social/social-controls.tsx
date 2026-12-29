@@ -26,7 +26,7 @@ function useAction() {
 
 export function SocialToggle({ enabled, ready }: { enabled: boolean; ready: boolean }) {
   const { pending, run, note } = useAction();
-  const description = !enabled ? "Paused — nothing is posted" : ready ? "On — Monday, Wednesday, Friday and Saturday at about 11am" : "On, but nothing can be posted until Post Bridge is connected";
+  const description = !enabled ? "Paused — nothing is posted" : ready ? "On — Monday, Wednesday, Friday and Saturday at about 11am" : "On, but nothing can be posted until the posting service is connected";
   return (
     <div className="space-y-2">
       <Toggle label="Post to Facebook and Instagram automatically" description={description} checked={enabled} onChange={(x) => !pending && run(() => setSocialEnabled(x))} />
@@ -56,7 +56,7 @@ export function NextActions({ kind, slug, ready }: { kind: Kind; slug: string; r
         <button
           type="button"
           disabled={pending || !ready}
-          title={ready ? undefined : "Connect Post Bridge first"}
+          title={ready ? undefined : "Connect the posting service first"}
           onClick={() => window.confirm("Post this to Facebook and Instagram now?") && run(() => runSocialNow(kind))}
           className={btnClass("primary", "sm")}
         >

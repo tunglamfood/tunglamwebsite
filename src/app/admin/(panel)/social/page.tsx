@@ -1,7 +1,7 @@
 import { CalendarClock, CheckCircle2, ExternalLink, ListTodo, PlugZap, ShieldCheck } from "lucide-react";
 import { adminSocialEnabled, adminSocialPosts } from "@/lib/admin/queries";
 import { mediaUrl } from "@/lib/media";
-import { bridgeConfigured, listAccounts, type BridgeAccount } from "@/lib/social/postbridge";
+import { publisherAccounts, publisherName, type PublisherAccount } from "@/lib/social/publisher";
 import { KINDS, nextDrafts, upcomingDays } from "@/lib/social/pipeline";
 import { AdminHeader, Badge, Card, CardHeader, EmptyState, Thumb, type Tone } from "@/components/admin/ui";
 import { CheckResults, NextActions, PostActions, SocialToggle } from "./social-controls";
@@ -29,12 +29,12 @@ const day = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString("
 const daysAgo = (n: number) => Date.now() - n * 86400_000;
 
 export default async function SocialAdmin() {
-  const configured = bridgeConfigured();
+  const service = publisherName();
   const [enabled, posts, drafts, accountsResult] = await Promise.all([
     adminSocialEnabled(),
     adminSocialPosts(),
     nextDrafts(),
-    configured ? listAccounts().then((accounts) => ({ accounts, error: null as string | null })).catch((e: unknown) => ({ accounts: [] as BridgeAccount[], error: e instanceof Error ? e.message : String(e) })) : null,
+    service ? publisherAccounts().then((accounts) => ({ accounts, error: null as string | null })).catch((e: unknown) => ({ accounts: [] as PublisherAccount[], error: e instanceof Error ? e.message : String(e) })) : null,
   ]);
   const accounts = accountsResult?.accounts ?? [];
   const working = accounts.filter((a) => !a.needs_reconnect);
@@ -79,31 +79,31 @@ export default async function SocialAdmin() {
           <p className="flex gap-2.5 rounded-xl border border-line bg-cream p-3 text-xs leading-relaxed text-muted">
             <ShieldCheck className="mt-0.5 size-4 shrink-0 text-emerald-600" />
             <span>
-              Posts use only words and photos that are already published on the website, so nothing new is written at posting time. Each recipe, product and guide is posted once. Photos made by AI carry
-              Facebook’s and Instagram’s “AI” label; product pack photos do not.
+              Posts use only words and photos that are already published on the website, so nothing new is written at posting time. Each recipe, product and guide is posted once.{" "}
+              {service === "Post Bridge" ? "Photos made by AI carry Facebook’s and Instagram’s “AI” label; product pack photos do not." : "2ndAds cannot add Facebook’s and Instagram’s “AI” label to AI-made photos yet."}
             </span>
           </p>
         </Card>
 
         <Card className="p-4 sm:p-5">
           <p className="flex items-center gap-2 text-sm font-semibold text-ink">
-            <PlugZap className="size-4 text-muted" /> Connection
+            <PlugZap className="size-4 text-muted" /> Connection{service ? ` · ${service}` : ""}
           </p>
-          {!configured ? (
+          {!service ? (
             <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-muted">
-              <li>In Post Bridge, connect the company’s Facebook Page and its Instagram account (Instagram must be a professional account linked to the Page).</li>
-              <li>In Post Bridge → Dashboard → API keys, create a key.</li>
+              <li>In 2ndAds (2ndads.my) → Pages, connect the company’s Facebook Page and its Instagram account.</li>
+              <li>In 2ndAds → Settings → Advanced → API keys, create a key.</li>
               <li>
-                Add it to the website’s hosting (Vercel → Settings → Environment Variables) as <code className="rounded bg-sand px-1 py-0.5 text-xs text-ink">POST_BRIDGE_API_KEY</code>, then redeploy.
+                Add it to the website’s hosting (Vercel → Settings → Environment Variables) as <code className="rounded bg-sand px-1 py-0.5 text-xs text-ink">SECONDADS_API_KEY</code>, then redeploy.
               </li>
               <li>Come back here and switch posting on.</li>
             </ol>
           ) : accountsResult?.error ? (
-            <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">Post Bridge did not answer: {accountsResult.error}</p>
+            <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{service} did not answer: {accountsResult.error}</p>
           ) : (
             <>
               {accounts.length === 0 ? (
-                <p className="mt-3 text-sm text-muted">The key works, but no Facebook Page or Instagram account is connected in Post Bridge yet.</p>
+                <p className="mt-3 text-sm text-muted">The key works, but no Facebook Page or Instagram account is connected in {service} yet.</p>
               ) : (
                 <ul className="mt-3 divide-y divide-line">
                   {accounts.map((a) => (
@@ -112,7 +112,7 @@ export default async function SocialAdmin() {
                         <span className="block text-sm font-medium text-ink">{PLATFORM[a.platform] ?? a.platform}</span>
                         <span className="block truncate text-xs text-muted">{a.username}</span>
                       </span>
-                      <Badge tone={a.needs_reconnect ? "red" : "green"}>{a.needs_reconnect ? "Reconnect in Post Bridge" : "Connected"}</Badge>
+                      <Badge tone={a.needs_reconnect ? "red" : "green"}>{a.needs_reconnect ? `Reconnect in ${service}` : "Connected"}</Badge>
                     </li>
                   ))}
                 </ul>

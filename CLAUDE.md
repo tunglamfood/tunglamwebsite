@@ -52,10 +52,13 @@ Company facts the writer may use come only from `src/lib/site.ts` and the produc
 `src/lib/social/`: Vercel Cron (`vercel.json`, 11:00 MYT + a 12:00 result check) calls `/api/social/cron`. On Mon / Wed / Fri / Sat
 (`WEEK` in `pipeline.ts`) it takes the next recipe, product or guide that has not been posted, builds a 中文 / BM / English caption
 **only from text already published on the site** (`content.ts`; no AI writing at posting time, because nothing is approved first),
-makes a 1080 px square JPEG (`image.ts`; Instagram takes JPEG only) and sends it through Post Bridge (`postbridge.ts`,
-api.post-bridge.com) with no approval step. AI-made photos set the platforms' AI label; pack shots do not. Tables `social_posts`
-(one row per item, unique on kind + slug), `social_settings`. Controlled in /admin/social (on/off, coming up + caption preview,
-post now, skip, results, send again). Off by default. Needs `POST_BRIDGE_API_KEY` and `CRON_SECRET`.
+makes a 1080 px square JPEG (`image.ts`; Instagram takes JPEG only) and publishes it with no approval step.
+Publishing goes through `publisher.ts`, which picks the service: **2ndAds** (`secondads.ts`; the company's own platform, 2ndads.my,
+repo `CreatiqAI/2ndPlayground`, folder `Desktop/2NDGEN`; API `/api/v1/accounts`, `/schedule-post`, `/posts/:id`) when `SECONDADS_API_KEY`
+is set, else **Post Bridge** (`postbridge.ts`) when `POST_BRIDGE_API_KEY` is set; `SOCIAL_PUBLISHER` chooses when both are.
+The pages are connected inside that service, not here. Only Post Bridge can set Facebook's/Instagram's AI label on AI-made photos.
+Tables `social_posts` (one row per item, unique on kind + slug; `bridge_post_id` holds the service's reference), `social_settings`.
+Controlled in /admin/social (on/off, coming up + caption preview, post now, skip, results, send again). Off by default. Also needs `CRON_SECRET`.
 
 ## Dealer portal (/portal)
 B2B ordering for dealers and sales reps. **All trading data lives in the ERP database** (project `ndmnbmctwebwscptvenu`,

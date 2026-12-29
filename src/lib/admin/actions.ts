@@ -660,7 +660,7 @@ export async function refreshWebsite(): Promise<ActionResult> {
 }
 
 // ---------------------------------------------------------------------------
-// Social posts (Facebook + Instagram through Post Bridge, src/lib/social)
+// Social posts (Facebook + Instagram through 2ndAds or Post Bridge, src/lib/social)
 // ---------------------------------------------------------------------------
 type SocialKind = "recipe" | "product" | "guide";
 const isSocialKind = (k: unknown): k is SocialKind => k === "recipe" || k === "product" || k === "guide";

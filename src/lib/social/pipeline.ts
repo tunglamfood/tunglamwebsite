@@ -4,17 +4,17 @@ import { mediaUrl } from "@/lib/media";
 import { adminClient } from "@/lib/supabase/admin";
 import { guideDraft, productDraft, recipeDraft, type SocialDraft, type SocialKind } from "./content";
 import { makeSocialImage } from "./image";
-import { bridgeConfigured, createPost, listAccounts, postResults, type BridgeAccount } from "./postbridge";
+import { NO_PUBLISHER, publish, publisherAccounts, publisherName, publisherResults, type PublisherAccount } from "./publisher";
 
 /**
  * Facebook + Instagram posts, made from what is already published on the website and sent through
- * Post Bridge with no approval step.
+ * the posting service (publisher.ts: 2ndAds, or Post Bridge) with no approval step.
  *   plan     WEEK says which kind of post goes out on which day (Malaysia time)
  *   pick     the next recipe / product / guide that has not been posted yet
- *   send     square JPEG into the media bucket → Post Bridge → row in social_posts
+ *   send     square JPEG into the media bucket → the posting service → row in social_posts
  *   collect  read back, per account, whether it went out and the link to it
  */
-export type SocialResult = { account_id: number; platform: string; username: string; success: boolean | null; url: string | null; error: string | null };
+export type SocialResult = { account_id: string; platform: string; username: string; success: boolean | null; url: string | null; error: string | null };
 export type SocialStatus = "sending" | "sent" | "posted" | "failed" | "skipped";
 export type SocialPost = {
   id: string;
@@ -25,6 +25,7 @@ export type SocialPost = {
   image_path: string;
   ai_image: boolean;
   status: SocialStatus;
+  /** The posting service's reference for this send (publisher.ts), whichever service it was. */
   bridge_post_id: string | null;
   results: SocialResult[];
   error: string | null;
@@ -42,14 +43,6 @@ const MYT = 8 * 3600_000;
 const mytDate = (d: Date | string = new Date()) => new Date(new Date(d).getTime() + MYT).toISOString().slice(0, 10);
 const mytDay = () => new Date(Date.now() + MYT).getUTCDay();
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 500);
-
-/** Post Bridge reports a platform's refusal as text or as an object with a message. */
-function reason(error: unknown): string {
-  if (typeof error === "string" && error) return error.slice(0, 400);
-  const inner = (error as { message?: unknown } | null)?.message;
-  if (typeof inner === "string" && inner) return inner.slice(0, 400);
-  return error ? JSON.stringify(error).slice(0, 400) : "Rejected by the platform";
-}
 
 export async function getSocialEnabled(): Promise<boolean> {
   const { data } = await adminClient().from("social_settings").select("enabled").eq("id", 1).maybeSingle();
@@ -103,15 +96,15 @@ export function upcomingDays(count = 4): { date: string; kind: SocialKind }[] {
   return out;
 }
 
-async function usableAccounts(): Promise<BridgeAccount[]> {
-  return (await listAccounts()).filter((a) => !a.needs_reconnect);
+async function usableAccounts(): Promise<PublisherAccount[]> {
+  return (await publisherAccounts()).filter((a) => !a.needs_reconnect);
 }
 
 /** Sends a row to every account that has not received it yet, then waits a little for the outcome. */
-async function send(post: SocialPost, accounts: BridgeAccount[]): Promise<{ ok: boolean; message: string }> {
+async function send(post: SocialPost, accounts: PublisherAccount[]): Promise<{ ok: boolean; message: string }> {
   const db = adminClient();
   const done = post.results.filter((r) => r.success === true);
-  const targets = accounts.filter((a) => !done.some((r) => r.account_id === a.id));
+  const targets = accounts.filter((a) => !done.some((r) => String(r.account_id) === a.id));
   if (!targets.length) {
     await db.from("social_posts").update({ status: "posted", error: null }).eq("id", post.id);
     return { ok: true, message: "Already posted to every connected account." };
@@ -119,13 +112,9 @@ async function send(post: SocialPost, accounts: BridgeAccount[]): Promise<{ ok: 
   try {
     const image = mediaUrl(post.image_path);
     if (!image) throw new Error("The post has no image");
-    const ai = post.ai_image ? { is_ai_generated: true } : {};
-    const bridgeId = await createPost({
-      caption: post.captions.facebook,
-      accountIds: targets.map((a) => a.id),
-      mediaUrls: [image],
-      platform: { facebook: { caption: post.captions.facebook, ...ai }, instagram: { caption: post.captions.instagram, ...ai } },
-    });
+    // updated_at changes each time a row is claimed for sending, so a deliberate "send again" gets a
+    // new key while a repeat of this same call does not.
+    const bridgeId = await publish({ key: `${post.id}:${post.updated_at}`, imageUrl: image, captions: post.captions, aiImage: post.ai_image, accounts: targets });
     const waiting: SocialResult[] = targets.map((a) => ({ account_id: a.id, platform: a.platform, username: a.username, success: null, url: null, error: null }));
     const { error } = await db
       .from("social_posts")
@@ -146,7 +135,7 @@ async function send(post: SocialPost, accounts: BridgeAccount[]): Promise<{ ok: 
   return { ok: true, message: `“${post.title}” was sent. Facebook and Instagram are still processing it.` };
 }
 
-/** Reads the outcome of one sent post from Post Bridge. Returns the row's status afterwards. */
+/** Reads the outcome of one sent post from the posting service. Returns the row's status afterwards. */
 async function collectOne(id: string): Promise<SocialStatus> {
   const db = adminClient();
   const { data } = await db.from("social_posts").select(SOCIAL_COLUMNS).eq("id", id).maybeSingle();
@@ -154,13 +143,12 @@ async function collectOne(id: string): Promise<SocialStatus> {
   if (!post) return "failed";
   if (post.status !== "sent" || !post.bridge_post_id) return post.status;
 
-  const fresh = await postResults(post.bridge_post_id);
+  const fresh = await publisherResults(post.bridge_post_id);
   const results = post.results.map((r): SocialResult => {
     if (r.success === true) return r;
-    const got = fresh.find((f) => f.social_account_id === r.account_id);
+    const got = fresh.find((f) => f.accountId === String(r.account_id));
     if (!got) return r;
-    const error = got.success ? null : reason(got.error);
-    return { ...r, success: got.success, url: got.platform_data?.url ?? null, username: got.platform_data?.username || r.username, error };
+    return { ...r, success: got.success, url: got.url, username: got.username || r.username, error: got.error };
   });
   const waiting = results.some((r) => r.success === null);
   // Nothing back after two hours: stop waiting and show it as failed, so it can be sent again.
@@ -170,7 +158,7 @@ async function collectOne(id: string): Promise<SocialStatus> {
     if (JSON.stringify(results) !== JSON.stringify(post.results)) await db.from("social_posts").update({ results }).eq("id", id);
     return "sent";
   }
-  const final = results.map((r): SocialResult => (r.success === null ? { ...r, success: false, error: "No answer from Post Bridge" } : r));
+  const final = results.map((r): SocialResult => (r.success === null ? { ...r, success: false, error: "No answer from the posting service" } : r));
   const failed = final.filter((r) => !r.success);
   const status: SocialStatus = failed.length ? "failed" : "posted";
   await db
@@ -189,7 +177,7 @@ async function collectOne(id: string): Promise<SocialStatus> {
 export async function collectPending(): Promise<{ checked: number; posted: number; failed: number }> {
   const db = adminClient();
   const out = { checked: 0, posted: 0, failed: 0 };
-  if (!bridgeConfigured()) return out;
+  if (!publisherName()) return out;
   const stuck = new Date(Date.now() - 10 * 60_000).toISOString();
   await db.from("social_posts").update({ status: "failed", error: "Stopped before it was sent" }).eq("status", "sending").lt("updated_at", stuck);
   const { data } = await db.from("social_posts").select("id").eq("status", "sent").limit(20);
@@ -207,7 +195,8 @@ export async function collectPending(): Promise<{ checked: number; posted: numbe
  * respects the on/off switch; `kind` (the "post now" buttons) skips all three.
  */
 export async function runSocialPost(opts: { kind?: SocialKind } = {}): Promise<{ ok: boolean; message: string }> {
-  if (!bridgeConfigured()) return { ok: false, message: "Post Bridge is not connected yet: POST_BRIDGE_API_KEY is missing." };
+  const service = publisherName();
+  if (!service) return { ok: false, message: NO_PUBLISHER };
   const db = adminClient();
   let kind = opts.kind;
   if (!kind) {
@@ -218,13 +207,13 @@ export async function runSocialPost(opts: { kind?: SocialKind } = {}): Promise<{
     if (today) return { ok: true, message: "Today's post has already been made." };
   }
 
-  let accounts: BridgeAccount[];
+  let accounts: PublisherAccount[];
   try {
     accounts = await usableAccounts();
   } catch (e) {
     return { ok: false, message: message(e) };
   }
-  if (!accounts.length) return { ok: false, message: "No Facebook Page or Instagram account is connected in Post Bridge (or it needs reconnecting)." };
+  if (!accounts.length) return { ok: false, message: `No Facebook Page or Instagram account is connected in ${service} (or it needs reconnecting).` };
 
   const drafts = await nextDrafts();
   // If today's kind has run out (e.g. every product has had its turn), post another kind instead.
@@ -249,14 +238,15 @@ export async function runSocialPost(opts: { kind?: SocialKind } = {}): Promise<{
 
 /** Sends a failed post again, only to the accounts that did not get it. */
 export async function retrySocialPost(id: string): Promise<{ ok: boolean; message: string }> {
-  if (!bridgeConfigured()) return { ok: false, message: "Post Bridge is not connected yet: POST_BRIDGE_API_KEY is missing." };
+  const service = publisherName();
+  if (!service) return { ok: false, message: NO_PUBLISHER };
   const db = adminClient();
   const { data } = await db.from("social_posts").update({ status: "sending", error: null }).eq("id", id).eq("status", "failed").select(SOCIAL_COLUMNS).maybeSingle();
   if (!data) return { ok: false, message: "That post is not waiting to be sent again." };
-  const accounts = await usableAccounts().catch(() => [] as BridgeAccount[]);
+  const accounts = await usableAccounts().catch(() => [] as PublisherAccount[]);
   if (!accounts.length) {
     await db.from("social_posts").update({ status: "failed", error: "No connected account" }).eq("id", id);
-    return { ok: false, message: "No Facebook Page or Instagram account is connected in Post Bridge (or it needs reconnecting)." };
+    return { ok: false, message: `No Facebook Page or Instagram account is connected in ${service} (or it needs reconnecting).` };
   }
   return send(data as SocialPost, accounts);
 }
