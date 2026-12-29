@@ -36,13 +36,16 @@ Website enquiries (except job applications) are also copied to the ERP's `sales_
 Separate root layout `src/app/admin/layout.tsx` (neutral `.admin-theme`, noindex). Saves call `updateTag("content")`.
 **The admin is now the source of truth for content** — don't re-run `db:seed` (it refuses without `--force`).
 Guides (`/guides`, table `guides`, Markdown subset rendered by `src/components/guide/guide-body.tsx`) are edited in /admin/guides.
+Recipe collections by ingredient (`/recipes/egg-tofu-recipes` …) are defined in `src/lib/recipe-topics.ts` (texts in the dictionaries under
+`recipes.topics`); they share `/recipes/[slug]` with single recipes, so their slugs are reserved.
 
 ## Auto posts (daily AI content)
 `src/lib/auto-content/`: Vercel Cron (`vercel.json`, 09:00/13:00/17:00 MYT + a 20:00 sweep) calls `/api/auto-content/cron`,
 which plans topics, writes one trilingual recipe or guide with OpenAI, checks it (`guards.ts` hard bans: non-halal, alcohol,
 invented company facts, prices, shelf life, health claims; an AI editor; duplicate checks in `dedupe.ts`), then Kie makes the
 photo and `/api/auto-content/kie` (signed callback) publishes it with `source='auto'`. Tables `auto_posts`, `auto_settings`.
-Controlled in /admin/auto-posts (pause switch, write-now, topic queue). Needs `OPENAI_API_KEY`, `KIE_API_KEY`, `CRON_SECRET`.
+Controlled in /admin/auto-posts (pause switch, 1-a-day / 3-a-day, write-now, topic queue). `auto_settings.slots` says what each cron slot
+writes: `recipe`, `guide` or `alternate` (whichever was not written last); a slot with nothing configured does nothing. Needs `OPENAI_API_KEY`, `KIE_API_KEY`, `CRON_SECRET`.
 Company facts the writer may use come only from `src/lib/site.ts` and the product table — keep both accurate.
 
 ## Dealer portal (/portal)
