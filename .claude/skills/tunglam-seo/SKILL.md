@@ -26,7 +26,8 @@ three languages and complete structured data. Keep it that way.
 4. Breadcrumbs via `<Breadcrumbs>` (emits BreadcrumbList JSON-LD automatically).
 5. Structured data via `<JsonLd>` using builders in `src/lib/seo.ts` (Product, Recipe, FAQPage, ItemList, Brand).
    Only mark up content that is visible on the page. Don't add `Offer` without a real price.
-6. Add the route to `STATIC_PAGES` in `src/app/sitemap.ts` (dynamic content is added automatically).
+6. Add the route to `STATIC_PAGES` in `src/app/sitemap.xml/route.ts` (database content is added automatically).
+   The sitemap is a request-time route on purpose: the `sitemap.ts` file convention went stale on Vercel.
 7. Images: `next/image` with meaningful `alt` (product name), `sizes`, `priority` only for the LCP image.
 8. Internal links: link new pages from nav/footer or related sections so they're crawlable.
 9. If a URL changes, add a permanent redirect — never break an indexed URL.

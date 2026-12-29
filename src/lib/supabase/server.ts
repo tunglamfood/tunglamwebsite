@@ -10,14 +10,20 @@ export const REVALIDATE_SECONDS = 3600;
  * generated and revalidated hourly, or on demand via revalidateTag("content").
  */
 export function contentClient() {
+  return client((input, init) => fetch(input, { ...init, next: { revalidate: REVALIDATE_SECONDS, tags: [CONTENT_TAG] } }));
+}
+
+/**
+ * The same read-only client without the fetch cache: always what the database holds now.
+ * For request-time routes that must never lag behind published content (the sitemap).
+ */
+export function liveContentClient() {
+  return client((input, init) => fetch(input, { ...init, cache: "no-store" }));
+}
+
+function client(fetcher: typeof fetch) {
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_ANON_KEY;
   if (!url || !key) throw new Error("SUPABASE_URL / SUPABASE_ANON_KEY are not set");
-  return createClient(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false },
-    global: {
-      fetch: (input, init) =>
-        fetch(input, { ...init, next: { revalidate: REVALIDATE_SECONDS, tags: [CONTENT_TAG] } }),
-    },
-  });
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: fetcher } });
 }

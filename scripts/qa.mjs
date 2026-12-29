@@ -53,6 +53,25 @@ for (const [from, to] of Object.entries(legacy)) {
   else fail(`${from} → ${final} (${r.status}), expected ${to}`);
 }
 
+// ------------------------------------------------------------------ Sitemap
+// The sitemap once stayed at an old deploy's content for weeks while posts kept publishing.
+// Every recipe and guide linked from its listing page must be in the sitemap, in all three languages.
+console.log("Sitemap matches the site");
+{
+  const xml = await (await fetch(BASE + "/sitemap.xml")).text();
+  const locs = new Set([...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]).pathname));
+  if (locs.size > 0 && locs.size % 3 === 0) pass(`${locs.size} URLs (${locs.size / 3} pages × 3 languages)`);
+  else fail(`${locs.size} URLs in the sitemap (expected a multiple of 3)`);
+  for (const section of ["recipes", "guides"]) {
+    const html = await (await fetch(`${BASE}/${section}`)).text();
+    const listed = [...new Set([...html.matchAll(new RegExp(`href="(/${section}/[^"#?]+)"`, "g"))].map((m) => m[1]))];
+    const missing = listed.flatMap((p) => [p, `/ms${p}`, `/zh${p}`]).filter((p) => !locs.has(p));
+    if (listed.length === 0) fail(`no ${section} found on /${section}`);
+    else if (missing.length) fail(`${missing.length} ${section} URLs missing from the sitemap, e.g. ${missing[0]}`);
+    else pass(`all ${listed.length} ${section} are in the sitemap in 3 languages`);
+  }
+}
+
 // ------------------------------------------------------------------ SEO
 console.log("SEO tags (product page)");
 {
