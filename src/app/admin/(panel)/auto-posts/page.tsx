@@ -2,7 +2,7 @@ import Link from "next/link";
 import { CalendarClock, CheckCircle2, ListTodo, ShieldCheck } from "lucide-react";
 import { adminAutoPosts, adminAutoSettings } from "@/lib/admin/queries";
 import { AdminHeader, Badge, Card, CardHeader, EmptyState, type Tone } from "@/components/admin/ui";
-import { AddTopic, AutoToggle, PostActions, RunButtons } from "./auto-controls";
+import { AddTopic, AutoPlan, AutoToggle, PostActions, RunButtons } from "./auto-controls";
 
 export const metadata = { title: "Auto posts" };
 /** "Write one now" runs the whole pipeline inside the server action. */
@@ -31,6 +31,11 @@ export default async function AutoPostsAdmin() {
   const publishedToday = posts.filter((p) => p.published_at && new Date(p.published_at).toLocaleDateString("en-CA", { timeZone: "Asia/Kuala_Lumpur" }) === today).length;
   const published = posts.filter((p) => p.status === "published").length;
   const queued = posts.filter((p) => p.status === "planned").length;
+  const perDay = settings.slots.length;
+  const when = ["about 9am", "about 9am and 1pm", "about 9am, 1pm and 5pm"][Math.min(perDay, 3) - 1] ?? "the set times";
+  const mix = settings.slots.every((s) => s === "alternate")
+    ? "recipes and guides take turns"
+    : `${settings.slots.filter((s) => s === "recipe").length} recipe, ${settings.slots.filter((s) => s === "guide").length} guide`;
 
   const tiles = [
     { label: "Published today", value: `${publishedToday} / ${settings.slots.length}`, icon: CalendarClock },
@@ -42,7 +47,7 @@ export default async function AutoPostsAdmin() {
     <>
       <AdminHeader
         title="Auto posts"
-        description="Every day at about 9am, 1pm and 5pm the website writes and publishes one new post (2 recipes + 1 guide) in English, BM and 中文, with its own photo."
+        description={`Every day at ${when} the website writes and publishes a new post (${mix}) in English, BM and 中文, with its own photo.`}
       />
 
       <div className="mb-4 grid grid-cols-3 gap-2.5 sm:gap-4">
@@ -59,10 +64,8 @@ export default async function AutoPostsAdmin() {
 
       <div className="mb-6 grid gap-4 lg:grid-cols-2">
         <Card className="space-y-4 p-4 sm:p-5">
-          <AutoToggle enabled={settings.enabled} />
-          <p className="text-sm text-muted">
-            Daily plan: <span className="font-medium text-ink">{settings.slots.join(", ")}</span>
-          </p>
+          <AutoToggle enabled={settings.enabled} perDay={perDay} />
+          <AutoPlan perDay={perDay} />
           <RunButtons />
           <p className="flex gap-2.5 rounded-xl border border-line bg-cream p-3 text-xs leading-relaxed text-muted">
             <ShieldCheck className="mt-0.5 size-4 shrink-0 text-emerald-600" />

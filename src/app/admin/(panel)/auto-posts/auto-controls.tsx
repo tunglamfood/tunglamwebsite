@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Play, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
-import { addAutoTopic, checkAutoImages, deleteAutoPost, retryAutoPost, runAutoNow, setAutoEnabled, type ActionResult } from "@/lib/admin/actions";
+import { addAutoTopic, checkAutoImages, deleteAutoPost, retryAutoPost, runAutoNow, setAutoEnabled, setAutoPlan, type ActionResult } from "@/lib/admin/actions";
 import { Toggle, inputClass } from "@/components/admin/fields";
 import { btnClass, iconBtnClass } from "@/components/admin/ui";
 
@@ -24,16 +24,46 @@ function useAction() {
 
 const btn = btnClass("secondary");
 
-export function AutoToggle({ enabled }: { enabled: boolean }) {
+export function AutoToggle({ enabled, perDay }: { enabled: boolean; perDay: number }) {
   const { pending, run, note } = useAction();
   return (
     <div className="space-y-2">
       <Toggle
         label="Publish automatically every day"
-        description={enabled ? "On — 3 new posts a day" : "Paused — nothing is written or published"}
+        description={enabled ? `On — ${perDay} new post${perDay === 1 ? "" : "s"} a day` : "Paused — nothing is written or published"}
         checked={enabled}
         onChange={(x) => !pending && run(() => setAutoEnabled(x))}
       />
+      {note}
+    </div>
+  );
+}
+
+/** One post a day (recipes and guides take turns) or three (2 recipes + 1 guide). */
+export function AutoPlan({ perDay }: { perDay: number }) {
+  const { pending, run, note } = useAction();
+  const options = [
+    { plan: "one" as const, n: 1, label: "1 a day", hint: "recipe and guide take turns" },
+    { plan: "three" as const, n: 3, label: "3 a day", hint: "2 recipes + 1 guide" },
+  ];
+  return (
+    <div className="space-y-2">
+      <p className="text-sm font-semibold text-ink">How many posts a day</p>
+      <div className="grid grid-cols-2 gap-2">
+        {options.map((o) => (
+          <button
+            key={o.plan}
+            type="button"
+            disabled={pending || perDay === o.n}
+            aria-pressed={perDay === o.n}
+            onClick={() => run(() => setAutoPlan(o.plan))}
+            className={`rounded-xl border px-3 py-2.5 text-left transition ${perDay === o.n ? "border-ink bg-ink text-white" : "border-line bg-white text-ink hover:border-ink/30"}`}
+          >
+            <span className="block text-sm font-semibold">{o.label}</span>
+            <span className={`block text-xs ${perDay === o.n ? "text-white/70" : "text-muted"}`}>{o.hint}</span>
+          </button>
+        ))}
+      </div>
       {note}
     </div>
   );

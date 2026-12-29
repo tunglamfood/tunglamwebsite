@@ -2,6 +2,7 @@
 
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { TOPIC_SLUGS } from "@/lib/recipe-topics";
 import { updateTag } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
@@ -381,6 +382,8 @@ export async function saveRecipe(input: RecipeInput): Promise<ActionResult> {
   await requireAdmin();
   try {
     const v = recipeSchema.parse(input);
+    // Ingredient collections (/recipes/egg-tofu-recipes …) share the URL space with recipes.
+    if (TOPIC_SLUGS.includes(v.slug)) throw new Error(`The address "${v.slug}" is taken by a recipe collection page. Choose another.`);
     const group = (g: L | null) => {
       const c = cleanL(g);
       return c.en ? c : null;
@@ -563,6 +566,15 @@ export async function setAutoEnabled(enabled: boolean): Promise<ActionResult> {
   const { error } = await adminClient().from("auto_settings").update({ enabled }).eq("id", 1);
   if (error) return fail(error.message);
   return { ok: true, message: enabled ? "Auto posting is on." : "Auto posting is paused." };
+}
+
+/** How many posts a day: one (recipes and guides take turns) or three (2 recipes + 1 guide). */
+export async function setAutoPlan(plan: "one" | "three"): Promise<ActionResult> {
+  await requireAdmin();
+  const slots = plan === "one" ? ["alternate"] : ["recipe", "recipe", "guide"];
+  const { error } = await adminClient().from("auto_settings").update({ slots }).eq("id", 1);
+  if (error) return fail(error.message);
+  return { ok: true, message: plan === "one" ? "Now 1 post a day, at about 9am." : "Now 3 posts a day, at about 9am, 1pm and 5pm." };
 }
 
 export async function runAutoNow(kind: "recipe" | "guide"): Promise<ActionResult> {

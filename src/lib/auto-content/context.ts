@@ -19,9 +19,11 @@ export type ContentContext = {
   linkList: string;
   existingTitles: string[];
   usedKeywords: Set<string>;
+  /** Product lines with their recipe counts, fewest first, so the planner spreads recipes across the range. */
+  coverage: string;
 };
 
-type Row = { slug: string; name?: L10n; title?: L10n; short?: L10n; net_weight?: string | null; brand_id?: string | null; category_id?: string | null; parent_id?: string | null; id?: string };
+type Row = { slug: string; name?: L10n; title?: L10n; short?: L10n; net_weight?: string | null; brand_id?: string | null; category_id?: string | null; parent_id?: string | null; id?: string; product_slugs?: string[] | null };
 
 export async function loadContext(): Promise<ContentContext> {
   const db = adminClient();
@@ -29,7 +31,7 @@ export async function loadContext(): Promise<ContentContext> {
     db.from("products").select("slug,name,short,net_weight,brand_id,category_id").eq("is_published", true).order("sort"),
     db.from("categories").select("id,slug,name,parent_id").order("sort"),
     db.from("brands").select("id,name"),
-    db.from("recipes").select("slug,title"),
+    db.from("recipes").select("slug,title,product_slugs"),
     db.from("guides").select("slug,title"),
     db.from("auto_posts").select("keyword,topic,status"),
   ]);
@@ -78,6 +80,14 @@ export async function loadContext(): Promise<ContentContext> {
     ...guideRows.map((g) => [`/guides/${g.slug}`, `Guide: ${g.title?.en}`] as [string, string]),
   ];
 
+  // Recipes per product line (a recipe counts once per line it uses).
+  const lineOf = new Map(((products.data ?? []) as Row[]).map((p) => [p.slug, p.category_id ? catById.get(p.category_id)?.slug : undefined]));
+  const perLine = new Map<string, number>(cats.filter((c) => c.parent_id).map((c) => [c.slug, 0]));
+  for (const r of recipeRows) {
+    for (const line of new Set((r.product_slugs ?? []).map((s) => lineOf.get(s)))) if (line && perLine.has(line)) perLine.set(line, perLine.get(line)! + 1);
+  }
+  const coverage = [...perLine].sort((a, b) => a[1] - b[1]).map(([slug, n]) => `- ${slug}: ${n}`).join("\n");
+
   const plannedTitles = ((posts.data ?? []) as { topic: { title?: string }; status: string }[])
     .filter((p) => p.status !== "failed")
     .map((p) => p.topic?.title)
@@ -97,5 +107,6 @@ export async function loadContext(): Promise<ContentContext> {
       ...plannedTitles.map((t) => `Planned: ${t}`),
     ],
     usedKeywords: new Set(((posts.data ?? []) as { keyword: string }[]).map((p) => p.keyword)),
+    coverage,
   };
 }

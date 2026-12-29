@@ -20,6 +20,8 @@ import { Rail } from "@/components/ui/rail";
 import { ZoomImage } from "@/components/ui/zoom-image";
 import { H2_CLASS } from "@/components/ui/section-heading";
 import { guidesFor } from "@/lib/guides";
+import { liveTopics, topicsWith } from "@/lib/recipe-topics";
+import { TopicLink } from "@/components/recipe/topic-view";
 
 export async function ProductView({ product, catalog, locale, dict: d }: { product: Product; catalog: Catalog; locale: Locale; dict: Dictionary }) {
   const p = (path: string) => localePath(locale, path);
@@ -42,7 +44,13 @@ export async function ProductView({ product, catalog, locale, dict: d }: { produ
     .slice(0, 4)
     .map((x) => toCardData(x, locale, x.brand_id ? brandById.get(x.brand_id) : undefined, series?.slug));
 
-  const recipes = (await getRecipes()).filter((r) => r.product_slugs.includes(product.slug)).slice(0, 3);
+  const allRecipes = await getRecipes();
+  const own = allRecipes.filter((r) => r.product_slugs.includes(product.slug));
+  // The ingredient collections this product belongs to ("Egg Tofu Recipes"). A pack size with no recipe
+  // of its own shows recipes from its collection: the same tofu in another size cooks the same way.
+  const topics = topicsWith(liveTopics(allRecipes, catalog), [product.slug]);
+  const recipes = (own.length > 0 ? own : (topics[0]?.recipes ?? [])).slice(0, 3);
+  const recipesTitle = own.length > 0 ? d.products.usedIn : topics[0] ? d.recipes.topics[topics[0].key].title : d.recipes.title;
 
   const crumbs = [
     { name: d.common.breadcrumbHome, href: p("/") },
@@ -183,14 +191,21 @@ export async function ProductView({ product, catalog, locale, dict: d }: { produ
         </div>
       </section>
 
-      {recipes.length > 0 && (
+      {(recipes.length > 0 || topics.length > 0) && (
         <section className="container-x py-10 sm:py-14">
-          <h2 className={`mb-5 sm:mb-8 ${H2_CLASS}`}>{d.products.usedIn}</h2>
-          <Rail>
-            {recipes.map((r) => (
-              <RecipeCard key={r.slug} recipe={r} locale={locale} dict={d} stack />
+          <h2 className={`mb-5 sm:mb-8 ${H2_CLASS}`}>{recipesTitle}</h2>
+          {recipes.length > 0 && (
+            <Rail>
+              {recipes.map((r) => (
+                <RecipeCard key={r.slug} recipe={r} locale={locale} dict={d} stack />
+              ))}
+            </Rail>
+          )}
+          <div className={recipes.length > 0 ? "mt-6 flex flex-col items-start gap-3" : "flex flex-col items-start gap-3"}>
+            {topics.map((topic) => (
+              <TopicLink key={topic.slug} topic={topic} locale={locale} dict={d} />
             ))}
-          </Rail>
+          </div>
         </section>
       )}
 
@@ -213,7 +228,7 @@ export async function ProductView({ product, catalog, locale, dict: d }: { produ
         </div>
       </section>
 
-      <GuideLinks guides={guidesFor(await getGuides(), [category?.slug, series?.slug])} locale={locale} dict={d} />
+      <GuideLinks guides={guidesFor(await getGuides(), [category?.slug, series?.slug])} locale={locale} dict={d} title={series?.slug === "tofu-series" ? undefined : d.guides.helpful} />
 
       {related.length > 0 && (
         <section className="container-x py-10 sm:py-14">

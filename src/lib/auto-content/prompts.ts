@@ -32,8 +32,14 @@ export function plannerPrompt(ctx: ContentContext, kind: "recipe" | "guide", cou
 ${ctx.facts}`;
   const what =
     kind === "recipe"
-      ? `${count} RECIPE topics. Each is one specific, real dish that people in Malaysia cook or search for, using at least one product from PRODUCTS (e.g. egg tofu, silken tofu, tofu puffs, firm tofu, fish balls, fish cakes, fish paste, quail eggs, cincau, cendol). Mix Malay, Chinese, Nyonya, Indian-Malaysian, steamboat, quick weeknight, lunchbox, festive (Hari Raya, Chinese New Year, Deepavali, Ramadan bazaar) and hawker-style dishes, and spread them across different products.`
-      : `${count} GUIDE topics. Each answers one real question people in Malaysia search for, for example: what something is, how to cook or choose it, X vs Y, how to store it, how to prepare a steamboat or yong tau foo at home, ideas for festive or party menus, or practical guides for hawkers and caterers buying in bulk. Each must be clearly useful on its own and connect naturally to products in PRODUCTS.`;
+      ? `${count} RECIPE topics. Each is one specific, real dish that people in Malaysia cook or search for, using at least one product from PRODUCTS (e.g. egg tofu, silken tofu, tofu puffs, firm tofu, fish balls, fish cakes, fish paste, quail eggs, cincau, cendol). Mix Malay, Chinese, Nyonya, Indian-Malaysian, steamboat, quick weeknight, lunchbox, festive (Hari Raya, Chinese New Year, Deepavali, Ramadan bazaar) and hawker-style dishes, and spread them across different products.
+
+RECIPES PER PRODUCT LINE SO FAR (category slug: recipes, fewest first):
+${ctx.coverage}
+At least half of the topics must use a product from the five lines with the fewest recipes. For the food-service packs, plan dishes a hawker stall or caterer would cook in quantity.`
+      : `${count} GUIDE topics. Each answers one real question people in Malaysia search for, for example: what something is, how to cook or choose it, X vs Y, how to store it, how to prepare a steamboat or yong tau foo at home, ideas for festive or party menus, or practical guides for hawkers and caterers buying in bulk. Each must be clearly useful on its own and connect naturally to products in PRODUCTS.
+
+NO TEMPLATE SERIES. Never take the shape of an existing guide and swap in another product, dish or number. The site already has enough "how much / how many X per person or for N people" portion guides and enough "which pack size should you buy" guides: propose none of either kind. If a question would be answered by the same paragraphs as an existing guide with one noun changed, it is not a new topic.`;
   const user = `Propose ${what}
 
 Every topic must be clearly different from everything below (a different dish or a different question, not a reworded title):

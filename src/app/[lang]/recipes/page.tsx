@@ -1,7 +1,9 @@
 import { notFound } from "next/navigation";
 import { getDictionary } from "@/i18n";
 import { hasLocale, localePath, t } from "@/lib/i18n";
-import { getRecipes } from "@/lib/data";
+import { getCatalog, getRecipes } from "@/lib/data";
+import { liveTopics } from "@/lib/recipe-topics";
+import { TopicChips } from "@/components/recipe/topic-view";
 import { itemListJsonLd, pageMetadata } from "@/lib/seo";
 import { mediaUrl } from "@/lib/media";
 import { PageHeader } from "@/components/ui/page-header";
@@ -21,7 +23,8 @@ export default async function RecipesPage({ params }: PageProps<"/[lang]/recipes
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
   const d = getDictionary(lang);
-  const recipes = await getRecipes();
+  const [recipes, catalog] = await Promise.all([getRecipes(), getCatalog()]);
+  const topics = liveTopics(recipes, catalog);
   return (
     <>
       <PageHeader
@@ -31,7 +34,9 @@ export default async function RecipesPage({ params }: PageProps<"/[lang]/recipes
         ]}
         title={d.recipes.title}
         lead={d.recipes.intro}
-      />
+      >
+        <TopicChips topics={topics} locale={lang} dict={d} all className="mt-6 sm:mt-8" />
+      </PageHeader>
       <section className="container-x grid gap-5 py-8 sm:py-12 sm:grid-cols-2 lg:grid-cols-3">
         {recipes.map((r) => (
           <RecipeCard key={r.slug} recipe={r} locale={lang} dict={d} />

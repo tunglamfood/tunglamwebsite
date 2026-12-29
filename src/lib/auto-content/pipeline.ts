@@ -13,6 +13,7 @@ import { guideWriterPrompt, plannerPrompt, recipeWriterPrompt, reviewerPrompt } 
 import { checkGuide, checkRecipe, fitMetaTitles, uniqueSlug } from "./guards";
 import { createImageTask, getImageTask } from "./kie";
 import { POST_THRESHOLD, TOPIC_THRESHOLD, canonical, judgeDuplicates, similarTo } from "./dedupe";
+import { TOPIC_SLUGS } from "@/lib/recipe-topics";
 
 /**
  * Auto content: plans topics, writes a trilingual recipe or guide with OpenAI, checks it
@@ -22,6 +23,8 @@ import { POST_THRESHOLD, TOPIC_THRESHOLD, canonical, judgeDuplicates, similarTo 
  *   Kie callback / next run's sweep → finishImage(id) ────┴→ row in recipes/guides, status "published"
  */
 export type Kind = "recipe" | "guide";
+/** What a daily cron slot writes. "alternate" takes turns: whichever kind was not written last. */
+export type Slot = Kind | "alternate";
 export type Topic = { title: string; angle: string; keywords: LAll; productSlugs: string[] };
 export type AutoPost = {
   id: string;
@@ -48,10 +51,23 @@ const todayMY = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/K
 // ---------------------------------------------------------------------------
 // Settings
 // ---------------------------------------------------------------------------
-export async function getAutoSettings(): Promise<{ enabled: boolean; slots: Kind[] }> {
+export async function getAutoSettings(): Promise<{ enabled: boolean; slots: Slot[] }> {
   const { data, error } = await db().from("auto_settings").select("enabled,slots").eq("id", 1).maybeSingle();
   if (error) throw new Error(error.message);
-  return { enabled: data?.enabled ?? false, slots: ((data?.slots ?? ["recipe", "recipe", "guide"]) as string[]).filter((s): s is Kind => s === "recipe" || s === "guide") };
+  const slots = ((data?.slots ?? ["recipe", "recipe", "guide"]) as string[]).filter((s): s is Slot => s === "recipe" || s === "guide" || s === "alternate");
+  return { enabled: data?.enabled ?? false, slots };
+}
+
+/** For an "alternate" slot: the kind that was not written last, so recipes and guides take turns. */
+export async function alternateKind(): Promise<Kind> {
+  const { data } = await db()
+    .from("auto_posts")
+    .select("kind")
+    .in("status", ["imaging", "publishing", "published"])
+    .order("updated_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return data?.kind === "recipe" ? "guide" : "recipe";
 }
 
 // ---------------------------------------------------------------------------
@@ -226,7 +242,8 @@ export async function runAutoPost(kind: Kind, opts: { force?: boolean; budgetMs?
       return { ok: false, id: post.id, message: `Rejected "${post.topic.title}": ${res.blockers[0]}`, ms: Date.now() - started };
     }
     const { data: pending } = await db().from("auto_posts").select("slug").in("status", ["imaging", "publishing"]).eq("kind", kind);
-    const taken = new Set([...(kind === "recipe" ? ctx.recipeSlugs : ctx.guideSlugs), ...(pending ?? []).map((p) => p.slug as string)]);
+    // Recipe collections (/recipes/egg-tofu-recipes …) share the URL space with recipes.
+    const taken = new Set([...(kind === "recipe" ? [...ctx.recipeSlugs, ...TOPIC_SLUGS] : ctx.guideSlugs), ...(pending ?? []).map((p) => p.slug as string)]);
     const slug = uniqueSlug(res.draft.slug || post.topic.title, taken);
     const row = kind === "recipe" ? recipeRow(res.draft as RecipeDraft, slug) : guideRow(res.draft as GuideDraft, slug);
     const callback = process.env.VERCEL_ENV === "production" ? `${SITE.url}/api/auto-content/kie?id=${post.id}&sig=${signId(post.id)}` : undefined;

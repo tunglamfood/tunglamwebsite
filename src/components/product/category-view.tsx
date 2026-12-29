@@ -1,6 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
-import { getGuides, type Catalog, type Category } from "@/lib/data";
+import { getGuides, getRecipes, type Catalog, type Category } from "@/lib/data";
+import { liveTopics, topicsWith } from "@/lib/recipe-topics";
+import { TopicRecipes } from "@/components/recipe/topic-view";
 import type { Dictionary } from "@/i18n/dictionaries/en";
 import { fmt, localePath, t, type Locale } from "@/lib/i18n";
 import { itemListJsonLd } from "@/lib/seo";
@@ -20,6 +22,7 @@ export async function CategoryView({ category, catalog, locale, dict: d }: { cat
   const parent = category.parent_id ? categoryById.get(category.parent_id) : undefined;
   const series = seriesOf(category)!;
   const siblings = linesOf(series.id);
+  const topics = topicsWith(liveTopics(await getRecipes(), catalog), productsIn(category).map((x) => x.slug));
   const products = productsIn(category).map((x) => toCardData(x, locale, x.brand_id ? brandById.get(x.brand_id) : undefined, series.slug));
   const name = t(category.name, locale) ?? category.slug;
   const intro = (t(category.intro, locale) ?? "").split(/\n\n+/).filter(Boolean);
@@ -83,7 +86,9 @@ export async function CategoryView({ category, catalog, locale, dict: d }: { cat
         </section>
       )}
 
-      <GuideLinks guides={guidesFor(await getGuides(), [category.slug, parent?.slug])} locale={locale} dict={d} />
+      <TopicRecipes topics={topics} locale={locale} dict={d} />
+
+      <GuideLinks guides={guidesFor(await getGuides(), [category.slug, parent?.slug])} locale={locale} dict={d} title={series.slug === "tofu-series" ? undefined : d.guides.helpful} />
 
       {faqs.length > 0 && (
         <section className="container-x max-w-4xl py-12">

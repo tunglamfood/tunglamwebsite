@@ -121,6 +121,53 @@ const en = {
     more: "More recipes",
     difficulty: { easy: "Easy", medium: "Medium" },
     step: "Step {n}",
+    browse: "Browse by ingredient",
+    count: "{n} recipes",
+    seeAll: "See all {n} recipes",
+    topicProducts: "Products for these recipes",
+    /** Recipe collections at /recipes/<slug> (src/lib/recipe-topics.ts). `lead` is also the meta description. */
+    topics: {
+      eggTofu: {
+        title: "Egg Tofu Recipes",
+        lead: "Steam it, pan-fry it until golden or slip it into soup: easy Malaysian egg tofu recipes with step-by-step instructions for home cooks.",
+      },
+      silkenTofu: {
+        title: "Silken Tofu Recipes",
+        lead: "Soft silken tofu for steaming, soups, mapo-style dishes and chilled desserts. Simple recipes that keep the tofu whole and smooth.",
+      },
+      tofuPuffs: {
+        title: "Tofu Puff (Tau Pok) Recipes",
+        lead: "Tau pok soaks up curry, laksa broth and sauces like a sponge. Recipes for stuffed tofu puffs, curry mee, rojak, yong tau foo and more.",
+      },
+      firmTofu: {
+        title: "Firm Tofu (Tau Kwa) Recipes",
+        lead: "Tau kwa holds its shape when fried, braised or grilled. Malaysian recipes from sambal and kicap dishes to stir-fries and salads.",
+      },
+      fishBalls: {
+        title: "Fish Ball Recipes",
+        lead: "Bouncy fish balls for noodle soup, curry, steamboat and lok-lok style snacks. Quick Malaysian recipes for weeknight dinners and stalls.",
+      },
+      fishCake: {
+        title: "Fish Cake Recipes",
+        lead: "Sliced into fried bee hoon, char kuey teow, soups and rojak: Malaysian recipes that make the most of fish cake.",
+      },
+      fishPaste: {
+        title: "Fish Paste Recipes",
+        lead: "Fish paste is the start of home-made yong tau foo, stuffed vegetables and fish ball soup. Recipes for stuffing, shaping and cooking it.",
+      },
+      quailEggs: {
+        title: "Quail Egg Recipes",
+        lead: "Peeled quail eggs for curry, sambal, soups, skewers and lunchboxes. Malaysian recipes that need very little preparation.",
+      },
+      cincau: {
+        title: "Cincau (Grass Jelly) Recipes",
+        lead: "Cooling cincau drinks and desserts: ais cincau, soya cincau, air mata kucing and more Malaysian favourites to make at home.",
+      },
+      cendol: {
+        title: "Cendol Recipes",
+        lead: "Cendol with santan, gula Melaka and shaved ice, plus bubur, drinks and festive desserts. Malaysian cendol recipes for home and stalls.",
+      },
+    },
   },
   guides: {
     title: "Tofu guides",
@@ -138,6 +185,7 @@ const en = {
     recipes: "Recipes to try",
     more: "More guides",
     learnMore: "Tofu guides",
+    helpful: "Helpful guides",
     ctaTitle: "Buying for a shop, stall or restaurant?",
     ctaText: "We supply tofu, egg tofu and tofu puffs to retailers, wet markets, hawkers and restaurants in Malaysia. Tell us what you need.",
   },

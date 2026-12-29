@@ -123,6 +123,52 @@ const ms: Dictionary = {
     more: "Lagi resipi",
     difficulty: { easy: "Mudah", medium: "Sederhana" },
     step: "Langkah {n}",
+    browse: "Cari mengikut bahan",
+    count: "{n} resipi",
+    seeAll: "Lihat semua {n} resipi",
+    topicProducts: "Produk untuk resipi ini",
+    topics: {
+      eggTofu: {
+        title: "Resipi Tauhu Telur",
+        lead: "Kukus, goreng hingga keemasan atau masukkan ke dalam sup: resipi tauhu telur gaya Malaysia yang mudah, lengkap dengan langkah demi langkah.",
+      },
+      silkenTofu: {
+        title: "Resipi Tauhu Lembut",
+        lead: "Tauhu lembut untuk hidangan kukus, sup, masakan ala mapo dan pencuci mulut sejuk. Resipi ringkas yang mengekalkan tauhu licin dan tidak hancur.",
+      },
+      tofuPuffs: {
+        title: "Resipi Tauhu Pok",
+        lead: "Tauhu pok menyerap kuah kari, kuah laksa dan sos dengan baik. Resipi tauhu sumbat, mi kari, rojak, yong tau foo dan banyak lagi.",
+      },
+      firmTofu: {
+        title: "Resipi Tauhu Keras (Tau Kwa)",
+        lead: "Tauhu keras tidak mudah hancur apabila digoreng, direbus atau dibakar. Resipi Malaysia daripada sambal dan masak kicap hingga tumisan dan kerabu.",
+      },
+      fishBalls: {
+        title: "Resipi Bebola Ikan",
+        lead: "Bebola ikan kenyal untuk sup mi, kari, stimbot dan snek ala lok-lok. Resipi pantas untuk hidangan harian dan gerai.",
+      },
+      fishCake: {
+        title: "Resipi Kek Ikan",
+        lead: "Dihiris ke dalam bihun goreng, char kuey teow, sup dan rojak: resipi Malaysia yang memanfaatkan kek ikan sepenuhnya.",
+      },
+      fishPaste: {
+        title: "Resipi Isi Ikan",
+        lead: "Isi ikan ialah asas yong tau foo buatan sendiri, sayur sumbat dan sup bebola ikan. Resipi untuk menyumbat, membentuk dan memasaknya.",
+      },
+      quailEggs: {
+        title: "Resipi Telur Puyuh",
+        lead: "Telur puyuh kupas untuk kari, sambal, sup, sate dan bekal. Resipi Malaysia yang hampir tidak memerlukan persediaan.",
+      },
+      cincau: {
+        title: "Resipi Cincau",
+        lead: "Minuman dan pencuci mulut cincau yang menyejukkan: ais cincau, soya cincau, air mata kucing dan pelbagai kegemaran Malaysia untuk dibuat di rumah.",
+      },
+      cendol: {
+        title: "Resipi Cendol",
+        lead: "Cendol dengan santan, gula Melaka dan ais kisar, serta bubur, minuman dan pencuci mulut perayaan. Resipi cendol untuk di rumah dan gerai.",
+      },
+    },
   },
   guides: {
     title: "Panduan tauhu",
@@ -140,6 +186,7 @@ const ms: Dictionary = {
     recipes: "Resipi untuk dicuba",
     more: "Panduan lain",
     learnMore: "Panduan tauhu",
+    helpful: "Panduan berguna",
     ctaTitle: "Membeli untuk kedai, gerai atau restoran?",
     ctaText: "Kami membekalkan tauhu, tauhu telur dan tauhu pok kepada peruncit, pasar basah, peniaga gerai dan restoran di Malaysia. Beritahu kami keperluan anda.",
   },

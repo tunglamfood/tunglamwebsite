@@ -45,11 +45,11 @@ export function GuideCard({ guide, locale, dict, headingLevel = "h3", stack }: {
 }
 
 /** A row of guide cards under a heading, for category and product pages (swipeable on phones). */
-export function GuideLinks({ guides, locale, dict }: { guides: Guide[]; locale: Locale; dict: Dictionary }) {
+export function GuideLinks({ guides, locale, dict, title }: { guides: Guide[]; locale: Locale; dict: Dictionary; title?: string }) {
   if (guides.length === 0) return null;
   return (
     <section className="container-x py-10 sm:py-14">
-      <h2 className={`mb-5 sm:mb-8 ${H2_CLASS}`}>{dict.guides.learnMore}</h2>
+      <h2 className={`mb-5 sm:mb-8 ${H2_CLASS}`}>{title ?? dict.guides.learnMore}</h2>
       <Rail>
         {guides.map((g) => (
           <GuideCard key={g.slug} guide={g} locale={locale} dict={dict} stack />

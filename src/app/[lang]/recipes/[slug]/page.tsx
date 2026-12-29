@@ -4,27 +4,48 @@ import type { Metadata } from "next";
 import { ChefHat, Clock, Flame, Lightbulb, Users } from "lucide-react";
 import { getDictionary } from "@/i18n";
 import { LOCALES, fmt, hasLocale, localePath, t } from "@/lib/i18n";
-import { getCatalog, getRecipes } from "@/lib/data";
+import { getCatalog, getGuides, getRecipes } from "@/lib/data";
+import { guidesFor } from "@/lib/guides";
+import { liveTopics, relatedRecipes, topicsWith } from "@/lib/recipe-topics";
 import { ORG_ID, absoluteUrl, pageMetadata } from "@/lib/seo";
 import { mediaUrl } from "@/lib/media";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { JsonLd } from "@/components/seo/json-ld";
 import { ProductGrid, toCardData } from "@/components/product/product-card";
 import { RecipeCard } from "@/components/recipe/recipe-card";
+import { TopicLink, TopicView } from "@/components/recipe/topic-view";
+import { GuideLinks } from "@/components/guide/guide-card";
 
 export const revalidate = 3600;
 
 const iso = (min?: number | null) => (min ? `PT${min}M` : undefined);
 
+/** /recipes/[slug] serves both single recipes and ingredient collections (e.g. /recipes/egg-tofu-recipes). */
 export async function generateStaticParams() {
-  const recipes = await getRecipes();
-  return LOCALES.flatMap((lang) => recipes.map((r) => ({ lang, slug: r.slug })));
+  const [recipes, catalog] = await Promise.all([getRecipes(), getCatalog()]);
+  const slugs = [...liveTopics(recipes, catalog).map((x) => x.slug), ...recipes.map((r) => r.slug)];
+  return LOCALES.flatMap((lang) => slugs.map((slug) => ({ lang, slug })));
 }
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/recipes/[slug]">): Promise<Metadata> {
   const { lang, slug } = await params;
   if (!hasLocale(lang)) return {};
-  const r = (await getRecipes()).find((x) => x.slug === slug);
+  const [all, catalog] = await Promise.all([getRecipes(), getCatalog()]);
+  const topic = liveTopics(all, catalog).find((x) => x.slug === slug);
+  if (topic) {
+    const copy = getDictionary(lang).recipes.topics[topic.key];
+    const cover = topic.recipes.find((x) => x.image_path);
+    const coverUrl = mediaUrl(cover?.image_path);
+    return pageMetadata({
+      locale: lang,
+      path: `/recipes/${slug}`,
+      title: copy.title,
+      description: copy.lead,
+      modifiedTime: topic.recipes[0]?.updated_at,
+      image: cover && coverUrl ? { url: coverUrl, width: cover.image_width ?? undefined, height: cover.image_height ?? undefined, alt: copy.title } : null,
+    });
+  }
+  const r = all.find((x) => x.slug === slug);
   if (!r) return { robots: { index: false } };
   const img = mediaUrl(r.image_path);
   return pageMetadata({
@@ -45,7 +66,11 @@ export default async function RecipePage({ params }: PageProps<"/[lang]/recipes/
   if (!hasLocale(lang)) notFound();
   const d = getDictionary(lang);
   const p = (path: string) => localePath(lang, path);
-  const [recipes, catalog] = await Promise.all([getRecipes(), getCatalog()]);
+  const [recipes, catalog, guides] = await Promise.all([getRecipes(), getCatalog(), getGuides()]);
+  const topics = liveTopics(recipes, catalog);
+  const topic = topics.find((x) => x.slug === slug);
+  if (topic) return <TopicView topic={topic} topics={topics} catalog={catalog} guides={guides} locale={lang} dict={d} />;
+
   const r = recipes.find((x) => x.slug === slug);
   if (!r) notFound();
 
@@ -57,7 +82,12 @@ export default async function RecipePage({ params }: PageProps<"/[lang]/recipes/
     .map((s) => catalog.products.find((x) => x.slug === s))
     .filter((x): x is NonNullable<typeof x> => Boolean(x))
     .map((x) => toCardData(x, lang, x.brand_id ? catalog.brandById.get(x.brand_id) : undefined));
-  const more = recipes.filter((x) => x.id !== r.id).slice(0, 3);
+  const usedProducts = r.product_slugs.map((s) => catalog.products.find((x) => x.slug === s)).filter((x): x is NonNullable<typeof x> => Boolean(x));
+  const myTopics = topicsWith(topics, r.product_slugs);
+  const more = relatedRecipes(r, recipes, topics);
+  // Guides about the product lines this recipe uses, then about their series.
+  const lines = usedProducts.map((x) => (x.category_id ? catalog.categoryById.get(x.category_id) : undefined));
+  const relatedGuides = guidesFor(guides, [...lines.map((c) => c?.slug), ...lines.map((c) => catalog.seriesOf(c)?.slug)]);
   const url = p(`/recipes/${r.slug}`);
 
   const jsonLd = {
@@ -192,6 +222,8 @@ export default async function RecipePage({ params }: PageProps<"/[lang]/recipes/
         </section>
       )}
 
+      <GuideLinks guides={relatedGuides} locale={lang} dict={d} title={d.guides.helpful} />
+
       {more.length > 0 && (
         <section className="container-x py-12">
           <h2 className="mb-5 font-display text-[1.625rem] font-bold leading-[1.15] tracking-[-0.02em] text-ink sm:mb-8 sm:text-4xl">{d.recipes.more}</h2>
@@ -200,6 +232,11 @@ export default async function RecipePage({ params }: PageProps<"/[lang]/recipes/
               <div key={x.slug}>
                 <RecipeCard recipe={x} locale={lang} dict={d} />
               </div>
+            ))}
+          </div>
+          <div className="mt-6 flex flex-col items-start gap-3 sm:mt-8">
+            {myTopics.map((x) => (
+              <TopicLink key={x.slug} topic={x} locale={lang} dict={d} />
             ))}
           </div>
         </section>

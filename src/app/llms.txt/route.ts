@@ -2,12 +2,16 @@ import { getCatalog, getGuides, getRecipes } from "@/lib/data";
 import { t } from "@/lib/i18n";
 import { SITE, fullAddress } from "@/lib/site";
 import { absoluteUrl } from "@/lib/seo";
+import { getDictionary } from "@/i18n";
+import { liveTopics } from "@/lib/recipe-topics";
 
 export const revalidate = 3600;
 
 /** llms.txt — a plain-text summary of the site for AI assistants and answer engines. */
 export async function GET() {
-  const [{ series, linesOf, productsIn, brands }, recipes, guides] = await Promise.all([getCatalog(), getRecipes(), getGuides()]);
+  const [catalog, recipes, guides] = await Promise.all([getCatalog(), getRecipes(), getGuides()]);
+  const { series, linesOf, productsIn, brands } = catalog;
+  const topicCopy = getDictionary("en").recipes.topics;
   const lines: string[] = [
     `# ${SITE.legalName} (Tung Lam Food)`,
     "",
@@ -45,7 +49,11 @@ export async function GET() {
   for (const g of guides) {
     lines.push(`### [${t(g.title, "en") ?? g.slug}](${absoluteUrl(`/guides/${g.slug}`)})`, ...(t(g.summary, "en") ?? []).map((s) => `- ${s}`), "");
   }
-  lines.push("## Recipes");
+  lines.push("## Recipe collections by ingredient");
+  for (const topic of liveTopics(recipes, catalog)) {
+    lines.push(`- [${topicCopy[topic.key].title}](${absoluteUrl(`/recipes/${topic.slug}`)}) (${topic.recipes.length} recipes): ${topicCopy[topic.key].lead}`);
+  }
+  lines.push("", "## Recipes");
   for (const r of recipes) lines.push(`- [${t(r.title, "en")}](${absoluteUrl(`/recipes/${r.slug}`)}): ${t(r.excerpt, "en") ?? ""}`);
   return new Response(lines.join("\n") + "\n", { headers: { "Content-Type": "text/plain; charset=utf-8" } });
 }
