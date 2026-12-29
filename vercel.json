@@ -6,6 +6,8 @@
     { "path": "/api/auto-content/cron?slot=0", "schedule": "0 1 * * *" },
     { "path": "/api/auto-content/cron?slot=1", "schedule": "0 5 * * *" },
     { "path": "/api/auto-content/cron?slot=2", "schedule": "0 9 * * *" },
-    { "path": "/api/auto-content/cron?sweep=1", "schedule": "0 12 * * *" }
+    { "path": "/api/auto-content/cron?sweep=1", "schedule": "0 12 * * *" },
+    { "path": "/api/social/cron", "schedule": "0 3 * * *" },
+    { "path": "/api/social/cron?check=1", "schedule": "0 4 * * *" }
   ]
 }

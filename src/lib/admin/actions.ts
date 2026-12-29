@@ -658,3 +658,69 @@ export async function refreshWebsite(): Promise<ActionResult> {
   publish();
   return { ok: true, message: "Website refreshed." };
 }
+
+// ---------------------------------------------------------------------------
+// Social posts (Facebook + Instagram through Post Bridge, src/lib/social)
+// ---------------------------------------------------------------------------
+type SocialKind = "recipe" | "product" | "guide";
+const isSocialKind = (k: unknown): k is SocialKind => k === "recipe" || k === "product" || k === "guide";
+const social = (r: { ok: boolean; message: string }): ActionResult => (r.ok ? { ok: true, message: r.message } : { ok: false, error: r.message });
+
+export async function setSocialEnabled(enabled: boolean): Promise<ActionResult> {
+  await requireAdmin();
+  const { error } = await adminClient().from("social_settings").update({ enabled: Boolean(enabled) }).eq("id", 1);
+  if (error) return fail(error.message);
+  return { ok: true, message: enabled ? "Social posting is on." : "Social posting is paused." };
+}
+
+/** Makes and sends the next post of this kind straight away (in addition to the weekly plan). */
+export async function runSocialNow(kind: SocialKind): Promise<ActionResult> {
+  await requireAdmin();
+  if (!isSocialKind(kind)) return fail("Unknown kind of post");
+  const { runSocialPost } = await import("@/lib/social/pipeline");
+  try {
+    return social(await runSocialPost({ kind }));
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function checkSocialResults(): Promise<ActionResult> {
+  await requireAdmin();
+  const { collectPending } = await import("@/lib/social/pipeline");
+  try {
+    const r = await collectPending();
+    return { ok: true, message: r.checked ? `Checked ${r.checked}: ${r.posted} posted, ${r.failed} failed, ${r.checked - r.posted - r.failed} still processing.` : "Nothing is waiting for an answer." };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function retrySocial(id: string): Promise<ActionResult> {
+  await requireAdmin();
+  const { retrySocialPost } = await import("@/lib/social/pipeline");
+  try {
+    return social(await retrySocialPost(z.string().uuid().parse(id)));
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function skipSocialPost(kind: SocialKind, refSlug: string): Promise<ActionResult> {
+  await requireAdmin();
+  if (!isSocialKind(kind)) return fail("Unknown kind of post");
+  const { skipSocial } = await import("@/lib/social/pipeline");
+  try {
+    return social(await skipSocial(kind, z.string().min(1).max(200).parse(refSlug)));
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Removes the row only: a post that already went out stays on Facebook and Instagram, and its source may be posted again. */
+export async function deleteSocialPost(id: string): Promise<ActionResult> {
+  await requireAdmin();
+  const { error } = await adminClient().from("social_posts").delete().eq("id", z.string().uuid().parse(id)).neq("status", "sending");
+  if (error) return fail(error.message);
+  return { ok: true, message: "Removed from the list." };
+}

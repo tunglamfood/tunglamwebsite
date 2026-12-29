@@ -1,6 +1,7 @@
 import "server-only";
 import { adminClient } from "@/lib/supabase/admin";
 import type { Brand, Category, Faq, Guide, Product, Recipe, SiteFaq } from "@/lib/data";
+import { SOCIAL_COLUMNS, type SocialPost } from "@/lib/social/pipeline";
 import { requireAdmin } from "./auth";
 
 /** Admin reads: service role (sees unpublished rows), never cached. Every call re-checks the session. */
@@ -72,6 +73,13 @@ export async function adminAutoPosts(): Promise<AdminAutoPost[]> {
 export async function adminAutoSettings(): Promise<{ enabled: boolean; slots: string[] }> {
   const res = await (await db()).from("auto_settings").select("enabled,slots").eq("id", 1).maybeSingle();
   return must(res, "auto settings") ?? { enabled: false, slots: [] };
+}
+export async function adminSocialPosts(): Promise<SocialPost[]> {
+  return must(await (await db()).from("social_posts").select(SOCIAL_COLUMNS).order("created_at", { ascending: false }).limit(200), "social posts");
+}
+export async function adminSocialEnabled(): Promise<boolean> {
+  const res = await (await db()).from("social_settings").select("enabled").eq("id", 1).maybeSingle();
+  return Boolean(must(res, "social settings")?.enabled);
 }
 export async function adminFaqs(): Promise<SiteFaq[]> {
   return must(await (await db()).from("faqs").select("*").order("sort"), "faqs");

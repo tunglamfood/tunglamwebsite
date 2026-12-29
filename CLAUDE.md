@@ -48,6 +48,15 @@ Controlled in /admin/auto-posts (pause switch, 1-a-day / 3-a-day, write-now, top
 writes: `recipe`, `guide` or `alternate` (whichever was not written last); a slot with nothing configured does nothing. Needs `OPENAI_API_KEY`, `KIE_API_KEY`, `CRON_SECRET`.
 Company facts the writer may use come only from `src/lib/site.ts` and the product table — keep both accurate.
 
+## Social posts (Facebook + Instagram)
+`src/lib/social/`: Vercel Cron (`vercel.json`, 11:00 MYT + a 12:00 result check) calls `/api/social/cron`. On Mon / Wed / Fri / Sat
+(`WEEK` in `pipeline.ts`) it takes the next recipe, product or guide that has not been posted, builds a 中文 / BM / English caption
+**only from text already published on the site** (`content.ts`; no AI writing at posting time, because nothing is approved first),
+makes a 1080 px square JPEG (`image.ts`; Instagram takes JPEG only) and sends it through Post Bridge (`postbridge.ts`,
+api.post-bridge.com) with no approval step. AI-made photos set the platforms' AI label; pack shots do not. Tables `social_posts`
+(one row per item, unique on kind + slug), `social_settings`. Controlled in /admin/social (on/off, coming up + caption preview,
+post now, skip, results, send again). Off by default. Needs `POST_BRIDGE_API_KEY` and `CRON_SECRET`.
+
 ## Dealer portal (/portal)
 B2B ordering for dealers and sales reps. **All trading data lives in the ERP database** (project `ndmnbmctwebwscptvenu`,
 repo `tunglamfood/tunglamerp`); this app only reads/writes it server-side (`src/lib/portal/erp.ts`, key `ERP_SUPABASE_SECRET_KEY`).
